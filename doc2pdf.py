@@ -27,6 +27,10 @@ LOGO_PATH = (
 )
 LOGO_ANCHO_CM = 4
 
+# Carpeta por defecto en la raíz de Drive donde se subirán los PDFs.
+# Si no existe, el script la crea automáticamente.
+CARPETA_DEFAULT = "doc2pdf"
+
 SCRIPT_DIR = Path(__file__).parent
 CREDENTIALS_FILE = SCRIPT_DIR / "credentials.json"
 TOKEN_FILE = SCRIPT_DIR / "token.json"
@@ -397,36 +401,66 @@ def buscar_preferencia(nombre_archivo: str, preferencias: dict):
     return None, None
 
 
+def obtener_o_crear_carpeta_default(service) -> dict:
+    """Busca la carpeta CARPETA_DEFAULT en la raíz de Drive. Si no existe, la crea."""
+    print(f"\n📂  Buscando carpeta '{CARPETA_DEFAULT}' en la raíz de Drive...")
+
+    try:
+        query = (
+            f"mimeType='application/vnd.google-apps.folder' "
+            f"and name='{CARPETA_DEFAULT}' "
+            f"and 'root' in parents "
+            f"and trashed=false"
+        )
+        resp = service.files().list(
+            q=query,
+            spaces="drive",
+            fields="files(id, name)",
+            pageSize=10,
+        ).execute()
+        carpetas = resp.get("files", [])
+
+        if carpetas:
+            carpeta = carpetas[0]
+            print(f"    ✅  Carpeta encontrada.")
+            return {"id": carpeta["id"], "name": carpeta["name"], "ruta": carpeta["name"]}
+
+        print(f"    ℹ️   No existe, creándola...")
+        metadata = {
+            "name": CARPETA_DEFAULT,
+            "mimeType": "application/vnd.google-apps.folder",
+            "parents": ["root"],
+        }
+        nueva = service.files().create(body=metadata, fields="id, name").execute()
+        print(f"    ✅  Carpeta '{CARPETA_DEFAULT}' creada en la raíz de Drive.")
+        return {"id": nueva["id"], "name": nueva["name"], "ruta": nueva["name"]}
+
+    except Exception as e:
+        print(f"\n❌  Error al obtener o crear la carpeta '{CARPETA_DEFAULT}':\n    {e}")
+        print("\nVerifica tu conexión a internet y los permisos de Drive.")
+        sys.exit(1)
+
+
 def seleccionar_carpeta_destino(nombre_pdf: str, service) -> dict:
-    """Selecciona la carpeta de destino: por preferencia o mediante menú."""
+    """
+    Selecciona la carpeta de destino:
+    - Si alguna preferencia coincide con el nombre del archivo, la usa.
+    - Si no, usa (o crea) la carpeta CARPETA_DEFAULT en la raíz de Drive.
+    """
     preferencias = cargar_preferencias()
     clave, config = buscar_preferencia(nombre_pdf, preferencias)
 
-    if clave and config:
+    if clave and config and config.get("folder_id", "").strip() and not config["folder_id"].startswith("REEMPLAZA"):
         print(f"\n💡  Preferencia aplicada automáticamente:")
         print(f"    Palabras clave : '{clave}'")
         print(f"    Carpeta        : '{config.get('nombre_carpeta', 'Sin nombre')}'")
-        print(f"    ID de carpeta  : {config.get('folder_id', 'N/A')}")
-        try:
-            respuesta = input("\n¿Usar esta carpeta? [S/n]: ").strip().lower()
-        except KeyboardInterrupt:
-            print("\nOperación cancelada.")
-            sys.exit(0)
-        if respuesta != "n":
-            return {
-                "id": config["folder_id"],
-                "name": config.get("nombre_carpeta", "Carpeta preferida"),
-                "ruta": config.get("nombre_carpeta", "Carpeta preferida"),
-            }
+        return {
+            "id": config["folder_id"],
+            "name": config.get("nombre_carpeta", "Carpeta preferida"),
+            "ruta": config.get("nombre_carpeta", "Carpeta preferida"),
+        }
 
-    carpetas = listar_carpetas(service)
-    if not carpetas:
-        print("\n❌  No se encontraron carpetas en tu Drive.")
-        print("    Crea al menos una carpeta en Google Drive e intenta de nuevo.")
-        sys.exit(1)
-
-    carpetas_con_ruta = construir_rutas(carpetas)
-    return mostrar_menu_carpetas(carpetas_con_ruta)
+    return obtener_o_crear_carpeta_default(service)
 
 
 # ---------------------------------------------------------------------------

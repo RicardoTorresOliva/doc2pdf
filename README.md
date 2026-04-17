@@ -173,12 +173,16 @@ python doc2pdf.py ~/Desktop/Informe-Mensual.docx
 2. Convierte el .docx modificado a PDF con LibreOffice
 3. Guarda una copia del PDF junto al .docx original
 4. Se autentica con Google Drive (o renueva el token si ya existe)
-5. Verifica si hay una preferencia de carpeta para ese nombre de archivo
-   - Si hay → te la muestra y pide confirmación
-   - Si no hay → muestra el menú de todas tus carpetas de Drive
-6. Sube el PDF a la carpeta elegida
-7. Muestra el nombre, carpeta y link directo del archivo subido
+5. Elige la carpeta de destino:
+   - Si hay una preferencia configurada que coincida → usa esa carpeta.
+   - Si no → sube a la carpeta "doc2pdf" en la raíz de tu Drive
+     (la crea automáticamente la primera vez).
+6. Muestra el nombre, carpeta y link directo del archivo subido.
 ```
+
+> **Tip:** después de ejecutar, puedes mover el PDF dentro de Drive desde el navegador
+> si quieres organizarlo en otra carpeta. El script no sobrescribe archivos: si ya existe
+> uno con el mismo nombre, crea una versión nueva al lado.
 
 ---
 
