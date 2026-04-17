@@ -1,0 +1,46 @@
+{
+  "_descripcion": "Archivo de preferencias para doc2pdf.py",
+  "_como_funciona": [
+    "Agrega entradas dentro de 'preferencias'.",
+    "La CLAVE es una palabra o varias separadas por coma.",
+    "Si TODAS las palabras clave aparecen en el nombre del PDF (sin importar mayúsculas),",
+    "se usará esa carpeta automáticamente sin mostrar el menú.",
+    "El script te mostrará qué preferencia aplicó y te pedirá confirmar."
+  ],
+  "_como_obtener_folder_id": [
+    "1. Abre Google Drive en el navegador.",
+    "2. Navega hasta la carpeta que quieres usar.",
+    "3. Copia la URL. Tendrá este formato:",
+    "   https://drive.google.com/drive/folders/1ABC123def456GHI789jkl",
+    "4. El folder_id es la parte después de '/folders/'.",
+    "   En el ejemplo: 1ABC123def456GHI789jkl"
+  ],
+  "preferencias": {
+    "_instruccion": "Reemplaza los ejemplos de abajo con tus datos reales y elimina esta línea.",
+
+    "slg,reporte": {
+      "folder_id": "REEMPLAZA_CON_EL_ID_DE_TU_CARPETA",
+      "nombre_carpeta": "Documentos SLG / Reportes"
+    },
+
+    "slg,propuesta": {
+      "folder_id": "REEMPLAZA_CON_EL_ID_DE_TU_CARPETA",
+      "nombre_carpeta": "Documentos SLG / Propuestas"
+    },
+
+    "corporacion,entregable": {
+      "folder_id": "REEMPLAZA_CON_EL_ID_DE_TU_CARPETA",
+      "nombre_carpeta": "Corporación Rico / Entregables"
+    },
+
+    "jjc,informe": {
+      "folder_id": "REEMPLAZA_CON_EL_ID_DE_TU_CARPETA",
+      "nombre_carpeta": "JJC / Reportes"
+    },
+
+    "contrato": {
+      "folder_id": "REEMPLAZA_CON_EL_ID_DE_TU_CARPETA",
+      "nombre_carpeta": "Contratos Generales"
+    }
+  }
+}
