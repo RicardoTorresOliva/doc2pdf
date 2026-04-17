@@ -25,7 +25,7 @@ LOGO_PATH = (
     "/Users/ricardotorresoliva/Documents/BizPart/1. SLG Agency/Marketing/"
     "Logotipo Softlanding Global/Con tagline/SLG-Horizontal-Tagline-2023.png"
 )
-LOGO_ANCHO_CM = 4
+LOGO_ANCHO_CM = 4.8  # 20% más grande; centrado en el encabezado
 
 # Carpeta por defecto en la raíz de Drive donde se subirán los PDFs.
 # Si no existe, el script la crea automáticamente.
@@ -88,9 +88,38 @@ def verificar_dependencias():
 # 1. Insertar logo en encabezados
 # ---------------------------------------------------------------------------
 
+def preparar_logo_hd(logo_path: str) -> tuple[str, bool]:
+    """
+    Pre-procesa el logo con Pillow para garantizar alta resolución al insertar.
+    Devuelve (ruta_a_usar, es_temporal).
+    Si Pillow no está instalado, devuelve el original sin procesar.
+    """
+    try:
+        from PIL import Image
+
+        img = Image.open(logo_path).convert("RGBA")
+        orig_w, orig_h = img.size
+
+        # Resolución objetivo: LOGO_ANCHO_CM a 300 DPI
+        target_w = int(LOGO_ANCHO_CM / 2.54 * 300)
+        target_h = int(orig_h * target_w / orig_w)
+
+        img = img.resize((target_w, target_h), Image.LANCZOS)
+
+        tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+        tmp.close()
+        img.save(tmp.name, "PNG", dpi=(300, 300))
+        return tmp.name, True
+
+    except ImportError:
+        return logo_path, False
+    except Exception:
+        return logo_path, False
+
+
 def insertar_logo_en_encabezados(docx_path: Path, logo_path: str, output_path: Path) -> bool:
     """
-    Abre el .docx, inserta el logo alineado a la izquierda con ancho de 4 cm
+    Abre el .docx, inserta el logo centrado con ancho LOGO_ANCHO_CM
     en el encabezado de cada sección y guarda en output_path.
     No modifica el archivo original.
     Devuelve True si el logo se insertó, False si no se encontró el logo.
@@ -101,31 +130,39 @@ def insertar_logo_en_encabezados(docx_path: Path, logo_path: str, output_path: P
 
     print(f"\n📄  Abriendo documento: {docx_path.name}")
 
-    logo_encontrado = Path(logo_path).exists()
-    if not logo_encontrado:
+    if not Path(logo_path).exists():
         print(f"⚠️   No se encontró el logo en:\n    {logo_path}")
         print("    El documento se procesará sin logo.")
         shutil.copy2(str(docx_path), str(output_path))
         return False
 
+    # Pre-procesar logo para máxima calidad
+    logo_hd, es_temp = preparar_logo_hd(logo_path)
+
     doc = Document(str(docx_path))
     print("🖼️   Insertando logo en encabezados...")
 
     secciones_con_logo = 0
-    for seccion in doc.sections:
-        encabezado = seccion.header
+    try:
+        for seccion in doc.sections:
+            encabezado = seccion.header
 
-        # Usar el primer párrafo existente o crear uno nuevo
-        if encabezado.paragraphs:
-            parrafo = encabezado.paragraphs[0]
-            parrafo.clear()
-        else:
-            parrafo = encabezado.add_paragraph()
+            if encabezado.paragraphs:
+                parrafo = encabezado.paragraphs[0]
+                parrafo.clear()
+            else:
+                parrafo = encabezado.add_paragraph()
 
-        parrafo.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        run = parrafo.add_run()
-        run.add_picture(logo_path, width=Cm(LOGO_ANCHO_CM))
-        secciones_con_logo += 1
+            parrafo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            run = parrafo.add_run()
+            run.add_picture(logo_hd, width=Cm(LOGO_ANCHO_CM))
+            secciones_con_logo += 1
+    finally:
+        if es_temp:
+            try:
+                os.unlink(logo_hd)
+            except Exception:
+                pass
 
     doc.save(str(output_path))
     print(f"    ✅  Logo insertado en {secciones_con_logo} sección(es).")
@@ -538,12 +575,28 @@ def main():
         carpeta = seleccionar_carpeta_destino(pdf_tmp.name, service)
         archivo_drive = subir_pdf(service, pdf_local, carpeta)
 
-    # Resumen final
+    link = archivo_drive.get("webViewLink", "")
+
+    # Resumen final en Terminal
     separador("✅  ¡Proceso completado con éxito!")
     print(f"  Archivo subido  : {archivo_drive['name']}")
     print(f"  Carpeta destino : {carpeta['ruta']}")
-    print(f"  Link de Drive   : {archivo_drive.get('webViewLink', 'N/A')}")
+    print(f"  Link de Drive   : {link}")
     separador()
+
+    # Notificación macOS (si está disponible)
+    if sys.platform == "darwin":
+        try:
+            nombre_archivo = archivo_drive["name"]
+            ruta_carpeta = carpeta["ruta"]
+            subprocess.run(
+                ["osascript", "-e",
+                 f'display notification "Subido a Drive: {ruta_carpeta}" '
+                 f'with title "doc2pdf \u2705" subtitle "{nombre_archivo}"'],
+                capture_output=True, timeout=5,
+            )
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":
