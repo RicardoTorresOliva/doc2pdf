@@ -90,20 +90,24 @@ def verificar_dependencias():
 
 def preparar_logo_hd(logo_path: str) -> tuple[str, bool]:
     """
-    Pre-procesa el logo con Pillow para garantizar alta resolución al insertar.
-    Devuelve (ruta_a_usar, es_temporal).
-    Si Pillow no está instalado, devuelve el original sin procesar.
+    Pre-procesa el logo con Pillow: fondo blanco (elimina transparencia),
+    alta resolución a 300 DPI. Devuelve (ruta_a_usar, es_temporal).
     """
     try:
         from PIL import Image
 
         img = Image.open(logo_path).convert("RGBA")
-        orig_w, orig_h = img.size
 
-        # Resolución objetivo: LOGO_ANCHO_CM a 300 DPI
+        # Componer sobre fondo blanco para eliminar transparencia
+        # (LibreOffice pinta el canal alfa en negro si no se hace esto)
+        fondo = Image.new("RGB", img.size, (255, 255, 255))
+        fondo.paste(img, mask=img.split()[3])
+        img = fondo
+
+        # Escalar a resolución objetivo: LOGO_ANCHO_CM a 300 DPI
         target_w = int(LOGO_ANCHO_CM / 2.54 * 300)
+        orig_w, orig_h = img.size
         target_h = int(orig_h * target_w / orig_w)
-
         img = img.resize((target_w, target_h), Image.LANCZOS)
 
         tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
